@@ -6,22 +6,27 @@ This is a fork of the original [ClearURLs](https://www.github.com/ClearURLs/) pr
 
 ## Key Differences Between ClearURLs2 and ClearURLs
 
-- **Manifest V3 Migration**: Fully compatible with Chrome's Manifest V3 architecture
-- **Modern UI**: Redesigned popup and settings with unified light/dark theme support
-- **No Remote Connections**: All tracking rules are now bundled locally - the extension never connects to external servers
-- **Local Rule Updates**: Rules are updated only when you install a new version of the extension
-- **Enhanced Privacy**: Your browsing data never leaves your device
+| Feature / Architecture | ClearURLs2 | ClearURLs |
+| :--- | :--- | :--- |
+| **Extension Manifest** | Manifest V3 (Chromium & Firefox compatible) | Manifest V2 (deprecated in Chromium) |
+| **Rule Execution Engine** | Native `declarativeNetRequest` + History/Script hooks | Legacy `webRequest` blocking API |
+| **Rule Storage & Updates** | Bundled locally on disk (manual or extension updates) | Fetched remotely from external servers |
+| **External Network Calls** | None (zero remote connections) | Periodic rule/hash checks to external hosts |
+| **Quick Controls** | Per-site whitelist & 2-minute temporary pause | Global toggle & domain exceptions in settings |
+| **Interface & Theme** | Unified light/dark mode with in-popup log viewer | Legacy popup & separate log window |
 
 ## Features
 
 - Removes tracking elements from UDIs automatically in the background
-- Blocks some common ad domains (optional)
+- Per-site whitelist toggle directly from the popup
+- 2-minute temporary pause with automatic re-enable countdown
+- Blocks common ad domains (optional)
 - Adds an entry to the context menu to copy cleaned links
 - Blocks hyperlink auditing (ping tracking)
-- Prevents tracking injection over history API
+- Prevents tracking injection over the History API
 - Prevents Google and Yandex from rewriting search results with tracking elements
 - Dark mode support with automatic system preference detection
-- In-popup log viewer showing cleaned UDIs with timestamp output
+- In-popup log viewer showing cleaned UDIs with timestamps
 - Statistics output (total UDIs processed/cleaned)
 
 ## Installation
@@ -33,26 +38,20 @@ https://chromewebstore.google.com/detail/clearurls2/kdkekhajgkgkocnnohkajiamohjc
 ### From Source
 
 1. Clone this repository:
-   
+
 ```bash
 > git clone https://www.github.com/fpucore/ClearURLs2.git
 
 > cd ClearURLs2
 ```
-   
-2. Initialize the rules submodule:
 
-```bash
-> git submodule update --init --recursive 
-```
-
-3. Generate the DNR rules db:
+2. Optional step: Regenerate the DNR rules database if you update manually:
 
 ```bash
 > node build_rules.js
 ```
 
-4. Load the extension in your browser:
+3. Load the extension in your browser:
 
 - Open chrome://extensions/ (or brave://extensions/)
 - Enable "Developer mode"
@@ -61,10 +60,14 @@ https://chromewebstore.google.com/detail/clearurls2/kdkekhajgkgkocnnohkajiamohjc
 
 ## Updating Rules
 
-To update the tracking rules, pull the latest changes from the submodule and regenerate:
+For security and privacy, ClearURLs2 does not fetch tracking definitions from external servers at runtime. 
+
+All rules are bundled and executed locally from disk storage.
+
+To update the bundled ruleset manually, download the latest upstream `data.min.json` and regenerate `rules.json`:
 
 ```bash
-> git submodule update --remote
+> curl -fsSL https://raw.githubusercontent.com/ClearURLs/Rules/master/data.min.json -o data/data.min.json
 
 > node build_rules.js
 ```

@@ -20,6 +20,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const statusDiv = document.getElementById('status');
     const totalCounterSpan = document.getElementById('totalCounter');
     const cleanedCounterSpan = document.getElementById('cleanedCounter');
+    const whitelistBtn = document.getElementById('whitelistBtn');
+    const tempPauseBtn = document.getElementById('tempPauseBtn');
     const toggleBtn = document.getElementById('toggleBtn');
     const optionsBtn = document.getElementById('optionsBtn');
     const clearLogBtn = document.getElementById('clearLogBtn');
@@ -29,6 +31,9 @@ document.addEventListener('DOMContentLoaded', function() {
     const logViewer = document.getElementById('logViewer');
     const logContent = document.getElementById('logContent');
 
+    let currentDomain = null;
+    let countdownInterval = null;
+
     // Init theme
     initTheme(darkModeToggle);
 
@@ -37,20 +42,93 @@ document.addEventListener('DOMContentLoaded', function() {
         toggleTheme(darkModeToggle.checked);
     });
 
+    // Detect active tab domain for whitelist button
+    browser.tabs.query({ active: true, currentWindow: true }).then((tabs) => {
+        const activeTab = tabs[0];
+        if (activeTab && activeTab.url && /^https?:\/\//i.test(activeTab.url)) {
+            currentDomain = new URL(activeTab.url).hostname;
+            whitelistBtn.disabled = false;
+            return browser.storage.local.get(['whitelist']);
+        }
+        return null;
+    }).then((data) => {
+        if (data && currentDomain) {
+            const whitelist = data.whitelist || {};
+            updateWhitelistButton(Boolean(whitelist[currentDomain]));
+        }
+    }).catch((error) => {
+        console.error('Error checking active tab for whitelist:', error);
+    });
+
     // Load current state
-    browser.storage.local.get(['globalStatus', 'totalCounter', 'cleanedCounter', 'loggingStatus']).then((data) => {
+    browser.storage.local.get([
+        'globalStatus',
+        'totalCounter',
+        'cleanedCounter',
+        'loggingStatus',
+        'tempPauseActive',
+        'tempPauseResumeAt'
+    ]).then((data) => {
         updateUI(data);
     }).catch((error) => {
         console.error('Error loading storage:', error);
     });
 
-    // Toggle extension
+    // Whitelist current website button
+    whitelistBtn.addEventListener('click', function() {
+        if (!currentDomain) return;
+
+        browser.runtime.sendMessage({
+            action: 'toggleWhitelist',
+            domain: currentDomain
+        }).then((response) => {
+            if (response) {
+                updateWhitelistButton(response.isWhitelisted);
+            }
+        }).catch((error) => {
+            console.error('Error toggling whitelist:', error);
+        });
+    });
+
+    // Temporary 2-minute pause button
+    tempPauseBtn.addEventListener('click', function() {
+        browser.storage.local.get(['tempPauseActive']).then((data) => {
+            const action = data.tempPauseActive ? 'cancelTemporaryPause' : 'pauseForTwoMinutes';
+            return browser.runtime.sendMessage({ action });
+        }).then(() => {
+            return browser.storage.local.get([
+                'globalStatus',
+                'totalCounter',
+                'cleanedCounter',
+                'loggingStatus',
+                'tempPauseActive',
+                'tempPauseResumeAt'
+            ]);
+        }).then((data) => {
+            updateUI(data);
+        }).catch((error) => {
+            console.error('Error toggling temporary pause:', error);
+        });
+    });
+
+    // Permanent toggle extension
     toggleBtn.addEventListener('click', function() {
-        browser.storage.local.get(['globalStatus']).then((data) => {
+        browser.storage.local.get(['globalStatus', 'tempPauseActive']).then((data) => {
+            // If currently on a 2-minute pause, clicking Enable cancels the pause cleanly
+            if (data.tempPauseActive) {
+                return browser.runtime.sendMessage({ action: 'cancelTemporaryPause' });
+            }
             const newStatus = !data.globalStatus;
             return browser.storage.local.set({ globalStatus: newStatus });
         }).then(() => {
-            return browser.storage.local.get(['globalStatus', 'totalCounter', 'cleanedCounter', 'loggingStatus']);
+            return browser.storage.local.get([
+                'globalStatus',
+                'totalCounter',
+                'cleanedCounter',
+                'loggingStatus',
+                'tempPauseActive',
+                'tempPauseResumeAt'
+            ]);
         }).then((data) => {
             updateUI(data);
         }).catch((error) => {
@@ -157,15 +235,68 @@ document.addEventListener('DOMContentLoaded', function() {
         return div.innerHTML;
     }
 
+    function updateWhitelistButton(isWhitelisted) {
+        if (!currentDomain) return;
+        whitelistBtn.textContent = isWhitelisted
+            ? `Remove ${currentDomain} from Whitelist`
+            : `Whitelist ${currentDomain}`;
+    }
+
+    function clearCountdown() {
+        if (countdownInterval) {
+            clearInterval(countdownInterval);
+            countdownInterval = null;
+        }
+    }
+
+    function startCountdown(resumeAt) {
+        clearCountdown();
+
+        const renderCountdown = () => {
+            const remainingMs = resumeAt - Date.now();
+            if (remainingMs <= 0) {
+                clearCountdown();
+                browser.storage.local.get([
+                    'globalStatus',
+                    'totalCounter',
+                    'cleanedCounter',
+                    'loggingStatus',
+                    'tempPauseActive',
+                    'tempPauseResumeAt'
+                ]).then(updateUI);
+                return;
+            }
+
+            const mins = Math.floor(remainingMs / 60000);
+            const secs = Math.floor((remainingMs % 60000) / 1000).toString().padStart(2, '0');
+            statusDiv.textContent = `⏸️ Paused (${mins}:${secs} remaining)`;
+            tempPauseBtn.textContent = `Resume Now (${mins}:${secs})`;
+        };
+
+        renderCountdown();
+        countdownInterval = setInterval(renderCountdown, 1000);
+    }
+
     function updateUI(data) {
-        if (data.globalStatus) {
+        clearCountdown();
+
+        if (data.tempPauseActive && data.tempPauseResumeAt && data.tempPauseResumeAt > Date.now()) {
+            statusDiv.className = 'status inactive';
+            toggleBtn.textContent = 'Enable Extension';
+            tempPauseBtn.disabled = false;
+            startCountdown(data.tempPauseResumeAt);
+        } else if (data.globalStatus) {
             statusDiv.textContent = '✅ Extension enabled';
             statusDiv.className = 'status active';
             toggleBtn.textContent = 'Disable Extension';
+            tempPauseBtn.textContent = 'Pause for 2 Minutes';
+            tempPauseBtn.disabled = false;
         } else {
             statusDiv.textContent = '❌ Extension disabled';
             statusDiv.className = 'status inactive';
             toggleBtn.textContent = 'Enable Extension';
+            tempPauseBtn.textContent = 'Pause for 2 Minutes';
+            tempPauseBtn.disabled = true;
         }
 
         totalCounterSpan.textContent = data.totalCounter || 0;

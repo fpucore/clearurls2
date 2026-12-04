@@ -28,12 +28,26 @@
             width: 350px;
             padding: 15px;
         }
+        .header-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .header-title img {
+            width: 28px;
+            height: 28px;
+        }
+        .header-title h1 {
+            margin: 0;
+        }
         .btn-full {
             width: 100%;
         }
     </style>
 </head>
 <body>
+    <img src="../img/clearurls_32x32.png" alt="ClearURLs2 Logo">
     <h1>ClearURLs2</h1>
     
     <div id="status" class="status active">
@@ -69,6 +83,8 @@
     </div>
     
     <button id="viewLogBtn" class="btn-secondary btn-full">View Log</button>
+    <button id="whitelistBtn" class="btn-secondary btn-full" disabled>Whitelist This Site</button>
+    <button id="tempPauseBtn" class="btn-secondary btn-full">Pause for 2 Minutes</button>
     <button id="toggleBtn" class="btn-primary btn-full">Disable Extension</button>
     <button id="optionsBtn" class="btn-secondary btn-full">Open Settings</button>
     <button id="clearLogBtn" class="btn-danger btn-full">Clear Log</button>
@@ -78,7 +94,7 @@
     </div>
     
     <div class="footer">
-        <a href="https://docs.clearurls.xyz" target="_blank">Documentation</a>
+        <strong>ClearURLs2</strong> (Based on ClearURLs)
     </div>
     
     <script src="theme.js"></script>

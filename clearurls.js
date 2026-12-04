@@ -1,6 +1,7 @@
 /*
- * ClearURLs
- * Copyright (c) 2017-2021 Kevin Röbert
+ * ClearURLs2
+ * Copyright (c) 2026  Chris McGimpsey-Jones <chrisjones.unixmen@gmail.com>
+ * Copyright (c) 2017-2021  Kevin Röbert
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published by
@@ -580,9 +581,15 @@ function start() {
 
 // Keep Startup code outside Provider class, inside start() function
 loadOldDataFromStore();
-storage.globalStatus = true;
-storeHashStatus(1);
-changeIcon();
-setBadgedStatus();
+browser.storage.local.get(['globalStatus', 'tempPauseActive']).then((res) => {
+    if (res.tempPauseActive || res.globalStatus === false) {
+        storage.globalStatus = false;
+    } else {
+        storage.globalStatus = true;
+    }
+    storeHashStatus(1);
+    changeIcon();
+    setBadgedStatus();
+});
 
 }

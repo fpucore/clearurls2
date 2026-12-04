@@ -1,7 +1,7 @@
 /*
 * ClearURLs2
-* Copyright (c) 2026 Chris McGimpsey-Jones
-* Copyright (c) 2017-2025 Kevin Röbert
+* Copyright (c) 2026  Chris McGimpsey-Jones <chrisjones.unixmen@gmail.com>
+* Copyright (c) 2017-2025  Kevin Röbert
 *
 * This program is free software: you can redistribute it and/or modify
 * it under the terms of the GNU Lesser General Public License as published by
@@ -30,6 +30,19 @@ function historyListenerStart() {
     }
 }
 
+function isUrlWhitelisted(rawUrl, whitelist) {
+    if (!whitelist || typeof whitelist !== "object") return false;
+    try {
+        const hostname = new URL(rawUrl).hostname.toLowerCase();
+        return Object.keys(whitelist).some((domain) => {
+            const d = domain.toLowerCase();
+            return hostname === d || hostname.endsWith("." + d);
+        });
+    } catch (e) {
+        return false;
+    }
+}
+
 /**
 * Function that is triggered on history changes. Injects script into page
 * to clean links that were pushed to the history stack with the
@@ -38,7 +51,7 @@ function historyListenerStart() {
 * which is associated with the new history entry created by replaceState()
 */
 function historyCleaner(details) {
-    chrome.storage.local.get(["globalStatus", "localHostsSkipping"], (res) => {
+    chrome.storage.local.get(["globalStatus", "localHostsSkipping", "whitelist"], (res) => {
         const isGlobalEnabled = typeof res.globalStatus === "boolean"
             ? res.globalStatus
             : (typeof storage !== "undefined" && storage.globalStatus);
@@ -52,6 +65,7 @@ function historyCleaner(details) {
         }
 
         if (!isGlobalEnabled) return;
+        if (isUrlWhitelisted(details.url, res.whitelist)) return;
         if (skipLocal && typeof isLocalHostUrl === "function" && isLocalHostUrl(details.url)) {
             return;
         }

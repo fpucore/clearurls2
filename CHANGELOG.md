@@ -1,6 +1,25 @@
 # Changelog
 All notable changes to "ClearURLs2" will be documented in this file, along with the changelog history of the original project "ClearURLs".
 
+## [2.2.0] - 2026-12-04
+
+### Added
+- Extension logo (`img/clearurls_32x32.png`) displayed alongside the title in the popup header (`html/popup.html`)
+- Temporary 2-minute extension pause button (`#tempPauseBtn`) in `html/popup.html` and `html/popup.js`
+  - disables `globalStatus` and the `clearurls_rules` DNR ruleset for 2 minutes with a live countdown in the popup status banner and button
+  - automatically re-enables protection via `browser.alarms` (`clearurls_temp_pause`), surviving MV3 service worker suspension and browser restarts (`runtime.onStartup`)
+  - allows immediate manual cancelation via **Resume Now** or **Enable Extension**
+- Per-site whitelist toggle button (`#whitelistBtn`) in `html/popup.html` and `html/popup.js`
+  - detects the active tab's hostname and adds/removes a high-priority (`priority: 100`) dynamic `declarativeNetRequest` `allow` rule for that domain
+  - persists whitelisted domains in `browser.storage.local` (`whitelist`)
+- Added `isUrlWhitelisted()` check in `core_js/historyListener.js` so `history.replaceState` cleaning skips whitelisted domains and subdomains
+- Added side-by-side comparison table, manual rule update workflow, and updated feature/permission documentation to `README.md`
+
+### Changed
+- Updated `manifest.json` to include `alarms` permission
+- Updated `start()` in `clearurls.js` to hydrate `globalStatus` and `tempPauseActive` from `browser.storage.local` on service worker startup instead of unconditionally forcing `storage.globalStatus = true`
+- Updated bundled tracking ruleset (`data/data.min.json` and `rules.json`) to latest upstream definitions (950 DNR regex rules)
+
 ## [2.1.3] - 2026-11-19
 
 ### Fixed
