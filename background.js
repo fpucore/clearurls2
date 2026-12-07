@@ -65,36 +65,51 @@ async function setTemporaryPause(paused, durationMinutes = 2) {
   }
 }
 
+const WHITELIST_RESOURCE_TYPES = ["main_frame", "sub_frame"];
+
 async function toggleDomainWhitelist(domain) {
   const { whitelist = {} } = await browser.storage.local.get("whitelist");
 
   if (whitelist[domain]) {
-    const ruleId = whitelist[domain];
+    const ruleIds = Array.isArray(whitelist[domain])
+      ? whitelist[domain]
+      : [whitelist[domain]];
     delete whitelist[domain];
     await browser.declarativeNetRequest.updateDynamicRules({
-      removeRuleIds: [ruleId]
+      removeRuleIds: ruleIds
     });
     await browser.storage.local.set({ whitelist });
     return false;
   } else {
     const existingRules = await browser.declarativeNetRequest.getDynamicRules();
-    const maxId = existingRules.reduce((max, rule) => Math.max(max, rule.id), 10000);
-    const newRuleId = maxId + 1;
+    const maxId = existingRules.reduce((max, rule) => Math.max(max, rule.id), 900003);
+    const reqRuleId = maxId + 1;
+    const initRuleId = maxId + 2;
 
     await browser.declarativeNetRequest.updateDynamicRules({
       addRules: [
         {
-          id: newRuleId,
-          priority: 100,
+          id: reqRuleId,
+          priority: 10000,
           action: { type: "allow" },
           condition: {
-            requestDomains: [domain]
+            requestDomains: [domain],
+            resourceTypes: WHITELIST_RESOURCE_TYPES
+          }
+        },
+        {
+          id: initRuleId,
+          priority: 10000,
+          action: { type: "allow" },
+          condition: {
+            initiatorDomains: [domain],
+            resourceTypes: WHITELIST_RESOURCE_TYPES
           }
         }
       ]
     });
 
-    whitelist[domain] = newRuleId;
+    whitelist[domain] = [reqRuleId, initRuleId];
     await browser.storage.local.set({ whitelist });
     return true;
   }
@@ -142,5 +157,11 @@ browser.runtime.onMessage.addListener((message) => {
     return toggleDomainWhitelist(message.domain).then((isWhitelisted) => ({
       isWhitelisted
     }));
+  }
+});
+
+browser.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.whitelist) {
+    storage.whitelist = changes.whitelist.newValue || {};
   }
 });

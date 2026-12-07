@@ -1,6 +1,11 @@
 # Changelog
 All notable changes to "ClearURLs2" will be documented in this file, along with the changelog history of the original project "ClearURLs".
 
+## [2.2.1] - 2026-12-07
+
+### Fixed
+- Fixed Whitelisting function which was partially working
+
 ## [2.2.0] - 2026-12-04
 
 ### Added

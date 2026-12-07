@@ -58,6 +58,14 @@ function removeFieldsFormURL(provider, pureUrl, quiet = false, request = null) {
             "cancel": false
         }
     }
+    
+    if (storage.whitelist && Object.keys(storage.whitelist).some(d => urlObject.hostname === d || urlObject.hostname.endsWith("." + d))) {
+        return {
+            "changes": false,
+            "url": url,
+            "cancel": false
+        };
+    }
 
     /*
      Expand URL by provider redirections so no tracking on URL redirections form sites to sites.
