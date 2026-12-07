@@ -51,8 +51,13 @@ function isLocalHostUrl(rawUrl) {
 }
 
 function pureCleaning(url, quiet = false) {
-    if (typeof storage !== "undefined" && storage.localHostsSkipping && isLocalHostUrl(url)) {
-        return url;
+    if (typeof storage !== "undefined") {
+        if (storage.localHostsSkipping && isLocalHostUrl(url)) {
+            return url;
+        }
+        if (typeof isUrlWhitelisted === "function" && isUrlWhitelisted(url, storage.whitelist)) {
+            return url;
+        }
     }
 
     let before = url;
